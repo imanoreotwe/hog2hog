@@ -1,35 +1,41 @@
 /**
  * Curling board: ice sheet with house (concentric rings).
- * ViewBox uses the container's actual pixel dimensions; all coordinates scale from that.
+ * ViewBox uses the container's actual pixel dimensions; all coordinates scale from feet (WCF).
  *
- * Ring diameters (standard): 12ft (outer), 8ft, 4ft, button (center).
- * Lines: back line 6 ft behind tee, hog line 21 ft in front of tee (WCF).
+ * Ring diameters: 12 ft, 8 ft, 4 ft; button at center.
+ * Lines: back line 6 ft behind tee, hog line 21 ft in front of tee.
  */
 
-// Proportional positions (0–1) from top of viewBox: back line, tee, hog (same layout as 180-unit reference)
-const TEE_Y_RATIO = 52 / 180
-const BACK_LINE_Y_RATIO = 22 / 180
-const HOG_LINE_Y_RATIO = 157 / 180
+// Visible sheet segment: back line to hog line (feet)
+const SHEET_FEET_VISIBLE = 27
 
-// House ring radii as fraction of viewBox height (from 180-unit reference: 48, 32, 16, 4)
-const R12_RATIO = 48 / 180
-const R8_RATIO = 32 / 180
-const R4_RATIO = 16 / 180
-const BUTTON_R_RATIO = 5 / 180
+// Line positions in feet from back line
+const BACK_LINE_FT = 0
+const TEE_FEET_FROM_BACK = 6
+const HOG_LINE_FEET_FROM_BACK = 27
+
+// House ring radii in feet (diameters 12, 8, 4 ft)
+const R12_FT = 6
+const R8_FT = 4
+const R4_FT = 2
+const BUTTON_RADIUS_FT = 0.5
 
 function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   const w = viewBoxWidth
   const h = viewBoxHeight
 
+  const feetToUnits = h / SHEET_FEET_VISIBLE
+
   const houseCx = w / 2
-  const houseCy = h * TEE_Y_RATIO
-  const teeY = houseCy
-  const backLineY = h * BACK_LINE_Y_RATIO
-  const hogLineY = h * HOG_LINE_Y_RATIO
-  const r12 = h * R12_RATIO
-  const r8 = h * R8_RATIO
-  const r4 = h * R4_RATIO
-  const buttonR = Math.max(1.5, h * BUTTON_R_RATIO)
+  const backLineY = BACK_LINE_FT * feetToUnits
+  const teeY = TEE_FEET_FROM_BACK * feetToUnits
+  const hogLineY = HOG_LINE_FEET_FROM_BACK * feetToUnits
+  const houseCy = teeY
+
+  const r12 = R12_FT * feetToUnits
+  const r8 = R8_FT * feetToUnits
+  const r4 = R4_FT * feetToUnits
+  const buttonR = Math.max(1.5, BUTTON_RADIUS_FT * feetToUnits)
 
   const strokeWidth = Math.max(1, Math.min(2, w / 200))
 
