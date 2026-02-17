@@ -1,9 +1,12 @@
 <Layouts.flash_group flash={@flash} />
 <div class="max-h-dvh">
-  <section class="m-12" aria-labelledby="curling-board-heading">
+  <section class="m-12 flex flex-col gap-2" aria-labelledby="curling-board-heading">
+    <p class="text-sm text-base-content/70" id="curling-board-heading">
+      Click near the hog line (top) to throw a stone toward the house.
+    </p>
     <div
       id="curling-board"
-      class="curling-board-container max-w-[33.333%] max-h-[90dvh] rounded-xl overflow-hidden bg-base-200 shadow-sm transition-shadow hover:shadow-md"
+      class="curling-board-container cursor-pointer max-w-[33.333%] max-h-[90dvh] rounded-xl overflow-hidden bg-base-200 shadow-sm transition-shadow hover:shadow-md"
       style="aspect-ratio: 9/16;"
     >
     </div>

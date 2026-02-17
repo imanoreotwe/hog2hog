@@ -110,3 +110,9 @@
   height: 100%;
   display: block;
 }
+
+/* Stones: subtle shadow on ice */
+.curling-board-container .curling-stones .curling-stone {
+  transition: none;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.2));
+}
