@@ -103,3 +103,10 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* Curling board: SVG fills container and resizes via JS ResizeObserver */
+.curling-board-container .curling-board-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
