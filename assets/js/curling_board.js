@@ -9,6 +9,11 @@
 // Visible sheet segment: back line to hog line (feet)
 const SHEET_FEET_VISIBLE = 27
 
+// Space between back line and bottom of container (fraction of viewBox height)
+const BOTTOM_GAP_RATIO = 0.1
+// Space between hog line and top of container
+const TOP_GAP_RATIO = 0.08
+
 // Line positions in feet from back line
 const BACK_LINE_FT = 0
 const TEE_FEET_FROM_BACK = 6
@@ -18,18 +23,22 @@ const HOG_LINE_FEET_FROM_BACK = 27
 const R12_FT = 6
 const R8_FT = 4
 const R4_FT = 2
-const BUTTON_RADIUS_FT = 0.5
+const BUTTON_RADIUS_FT = 0.75
 
 function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   const w = viewBoxWidth
   const h = viewBoxHeight
 
-  const feetToUnits = h / SHEET_FEET_VISIBLE
+  const topGap = h * TOP_GAP_RATIO
+  const bottomGap = h * BOTTOM_GAP_RATIO
+  const sheetHeight = h - topGap - bottomGap
+  const feetToUnits = sheetHeight / SHEET_FEET_VISIBLE
 
   const houseCx = w / 2
-  const backLineY = BACK_LINE_FT * feetToUnits
-  const teeY = TEE_FEET_FROM_BACK * feetToUnits
-  const hogLineY = HOG_LINE_FEET_FROM_BACK * feetToUnits
+  // Flip so house is at bottom; hog at top (below top gap), back line above bottom gap
+  const hogLineY = topGap
+  const backLineY = h - bottomGap
+  const teeY = backLineY - TEE_FEET_FROM_BACK * feetToUnits
   const houseCy = teeY
 
   const r12 = R12_FT * feetToUnits
@@ -51,7 +60,7 @@ function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   const sheet = document.createElementNS("http://www.w3.org/2000/svg", "rect")
   sheet.setAttribute("width", w)
   sheet.setAttribute("height", h)
-  sheet.setAttribute("fill", "#e0f4ff")
+  sheet.setAttribute("fill", "white")
   sheet.setAttribute("stroke", "#b8d4e8")
   sheet.setAttribute("stroke-width", String(strokeWidth))
   svg.appendChild(sheet)
@@ -63,6 +72,7 @@ function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   baseline.setAttribute("x2", w)
   baseline.setAttribute("y2", backLineY)
   baseline.setAttribute("stroke", "#64748b")
+  baseline.setAttribute("stroke-opacity", "0.5")
   baseline.setAttribute("stroke-width", String(strokeWidth * 1.5))
   svg.appendChild(baseline)
 
@@ -73,6 +83,7 @@ function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   teeLine.setAttribute("x2", w)
   teeLine.setAttribute("y2", teeY)
   teeLine.setAttribute("stroke", "#475569")
+  teeLine.setAttribute("stroke-opacity", "0.5")
   teeLine.setAttribute("stroke-width", String(strokeWidth * 1.5))
   svg.appendChild(teeLine)
 
@@ -82,9 +93,10 @@ function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   hogLine.setAttribute("y1", hogLineY)
   hogLine.setAttribute("x2", w)
   hogLine.setAttribute("y2", hogLineY)
-  hogLine.setAttribute("stroke", "#334155")
-  hogLine.setAttribute("stroke-width", String(strokeWidth * 1.5))
-  hogLine.setAttribute("stroke-dasharray", `${6 * strokeWidth} ${4 * strokeWidth}`)
+  hogLine.setAttribute("stroke", "#5cda40")
+  hogLine.setAttribute("stroke-opacity", "0.5")
+  hogLine.setAttribute("stroke-width", String(strokeWidth * 4))
+  //hogLine.setAttribute("stroke-dasharray", `${6 * strokeWidth} ${4 * strokeWidth}`)
   svg.appendChild(hogLine)
 
   // Center line: runs down the middle of the sheet
@@ -104,7 +116,7 @@ function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   ring12.setAttribute("cy", houseCy)
   ring12.setAttribute("r", r12)
   ring12.setAttribute("fill", "#3b82f6")
-  ring12.setAttribute("fill-opacity", "0.35")
+  ring12.setAttribute("fill-opacity", "0.5")
   svg.appendChild(ring12)
 
   // 8-foot ring (white)
@@ -120,8 +132,8 @@ function createCurlingSVG(viewBoxWidth, viewBoxHeight) {
   ring4.setAttribute("cx", houseCx)
   ring4.setAttribute("cy", houseCy)
   ring4.setAttribute("r", r4)
-  ring4.setAttribute("fill", "#dc2626")
-  ring4.setAttribute("fill-opacity", "0.5")
+  ring4.setAttribute("fill", "#5cda40")
+  ring4.setAttribute("fill-opacity", "0.7")
   svg.appendChild(ring4)
 
   // Button (center)
