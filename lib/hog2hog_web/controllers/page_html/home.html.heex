@@ -1,14 +1,62 @@
 <Layouts.flash_group flash={@flash} />
-<div class="max-h-dvh">
-  <section class="m-12 flex flex-col gap-2" aria-labelledby="curling-board-heading">
-    <p class="text-sm text-base-content/70" id="curling-board-heading">
-      Click near the hog line (top) to throw a stone toward the house.
-    </p>
-    <div
-      id="curling-board"
-      class="curling-board-container cursor-pointer max-w-[33.333%] max-h-[90dvh] rounded-xl overflow-hidden bg-base-200 shadow-sm transition-shadow hover:shadow-md"
-      style="aspect-ratio: 9/16;"
-    >
-    </div>
-  </section>
+<div class="h-dvh flex justify-center gap-12">
+    <section class="" aria-labelledby="curling-board-heading">
+      <p class="text-sm text-base-content/70" id="curling-board-heading">
+        Click near the hog line (top) to throw a stone toward the house.
+      </p>
+      <div
+        id="curling-board"
+        class="curling-board-container cursor-pointer max-h-[90dvh] rounded-xl overflow-hidden bg-base-200 shadow-sm transition-shadow hover:shadow-md"
+        style="aspect-ratio: 9/16;"
+      >
+      </div>
+    </section>
+
+    <aside class="flex flex-col gap-6 shrink-0 py-2" aria-label="Next stone settings">
+      <h2 class="text-sm font-semibold text-base-content/80 uppercase tracking-wider">
+        Next stone
+      </h2>
+      <div class="flex flex-col gap-6 rounded-xl bg-base-200/80 border border-base-300 p-5 shadow-sm">
+        <div class="flex flex-col gap-2">
+          <label for="stone-weight" class="text-sm font-medium text-base-content/90">
+            Weight
+          </label>
+          <p class="text-xs text-base-content/60">
+            Initial velocity (draw → heavy)
+          </p>
+          <input
+            type="range"
+            id="stone-weight"
+            name="stone-weight"
+            min="0"
+            max="100"
+            value="50"
+            class="range range-primary range-sm mt-1"
+          />
+          <output for="stone-weight" id="stone-weight-value" class="text-sm font-mono text-primary">
+            50%
+          </output>
+        </div>
+        <div class="flex flex-col gap-2">
+          <label for="stone-curl" class="text-sm font-medium text-base-content/90">
+            Curl
+          </label>
+          <p class="text-xs text-base-content/60">
+            Spin (left ← → right)
+          </p>
+          <input
+            type="range"
+            id="stone-curl"
+            name="stone-curl"
+            min="-100"
+            max="100"
+            value="0"
+            class="range range-primary range-sm mt-1"
+          />
+          <output for="stone-curl" id="stone-curl-value" class="text-sm font-mono text-primary">
+            0
+          </output>
+        </div>
+      </div>
+    </aside>
 </div>

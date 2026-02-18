@@ -14,7 +14,7 @@ const SHEET_HALF_WIDTH_FT = 7
 // Space between back line and bottom of container (fraction of viewBox height)
 const BOTTOM_GAP_RATIO = 0.1
 // Space between hog line and top of container
-const TOP_GAP_RATIO = 0.08
+const TOP_GAP_RATIO = 0.1
 
 // Line positions in feet from back line
 const BACK_LINE_FT = 0
@@ -214,25 +214,39 @@ function drawStones(geometry, stones, stonesGroup) {
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g")
     g.setAttribute("class", "curling-stone")
     g.setAttribute("transform", `translate(${x},${y})`)
+    
+    // Apply grey filter if stone has hit the side
+    if (stone.hitSide) {
+      g.setAttribute("opacity", "0.4")
+    }
 
     // Running band (polished granite ring – slightly darker than body)
     const band = document.createElementNS("http://www.w3.org/2000/svg", "circle")
     band.setAttribute("r", r)
     band.setAttribute("fill", "none")
-    band.setAttribute("stroke", "#8b9aab")
+    band.setAttribute("stroke", stone.hitSide ? "#6b7280" : "#8b9aab")
     band.setAttribute("stroke-width", String(bandWidth))
     g.appendChild(band)
 
-    // Body (dome) – light granite with gradient
+    // Body (dome) – light granite with gradient or grey if hit side
     const body = document.createElementNS("http://www.w3.org/2000/svg", "circle")
     body.setAttribute("r", r - bandWidth * 0.6)
-    body.setAttribute("fill", "url(#curling-stone-body-gradient)")
-    body.setAttribute("stroke", "#9ca8b8")
+    if (stone.hitSide) {
+      body.setAttribute("fill", "#9ca3af")
+    } else {
+      body.setAttribute("fill", "url(#curling-stone-body-gradient)")
+    }
+    body.setAttribute("stroke", stone.hitSide ? "#6b7280" : "#9ca8b8")
     body.setAttribute("stroke-width", String(Math.max(0.3, bandWidth * 0.4)))
     g.appendChild(body)
 
-    // Handle (recessed center – red or yellow)
-    const handleColor = STONE_HANDLE_COLORS[stone.id % STONE_HANDLE_COLORS.length]
+    // Handle (recessed center – red or yellow, or grey if hit side)
+    let handleColor
+    if (stone.hitSide) {
+      handleColor = "#6b7280"
+    } else {
+      handleColor = STONE_HANDLE_COLORS[stone.id % STONE_HANDLE_COLORS.length]
+    }
     const handle = document.createElementNS("http://www.w3.org/2000/svg", "circle")
     handle.setAttribute("r", handleR)
     handle.setAttribute("fill", handleColor)
@@ -244,11 +258,113 @@ function drawStones(geometry, stones, stonesGroup) {
   }
 }
 
-function tickStones(stones, dt) {
+/**
+ * Check if two stones are colliding (overlapping circles).
+ * @param {Object} s1 - First stone
+ * @param {Object} s2 - Second stone
+ * @returns {boolean} True if stones are colliding
+ */
+function areStonesColliding(s1, s2) {
+  // Skip collision if either stone has hit the side
+  if (s1.hitSide || s2.hitSide) return false
+  const dx = s2.xFeet - s1.xFeet
+  const dy = s2.yFeet - s1.yFeet
+  const distance = Math.hypot(dx, dy)
+  const minDistance = 2 * STONE_RADIUS_FT
+  return distance < minDistance && distance > 0
+}
+
+/**
+ * Resolve collision between two stones using elastic collision physics.
+ * Assumes stones have equal mass (curling stones are standardized).
+ * @param {Object} s1 - First stone
+ * @param {Object} s2 - Second stone
+ */
+function resolveCollision(s1, s2) {
+  const dx = s2.xFeet - s1.xFeet
+  const dy = s2.yFeet - s1.yFeet
+  const distance = Math.hypot(dx, dy)
+  
+  if (distance === 0) return // Avoid division by zero
+  
+  // Normalize collision vector
+  const nx = dx / distance
+  const ny = dy / distance
+  
+  // Separate stones to prevent overlap (move them apart)
+  const overlap = 2 * STONE_RADIUS_FT - distance
+  const separationX = nx * overlap * 0.5
+  const separationY = ny * overlap * 0.5
+  s1.xFeet -= separationX
+  s1.yFeet -= separationY
+  s2.xFeet += separationX
+  s2.yFeet += separationY
+  
+  // Calculate relative velocity
+  const dvx = s2.vxFeet - s1.vxFeet
+  const dvy = s2.vyFeet - s1.vyFeet
+  
+  // Calculate relative velocity along collision normal
+  const relativeSpeed = dvx * nx + dvy * ny
+  
+  // Only resolve if stones are moving toward each other
+  if (relativeSpeed > 0) return
+  
+  // Elastic collision response for equal mass objects
+  // Exchange velocity component along collision normal
+  const impulse = relativeSpeed
+  s1.vxFeet += impulse * nx
+  s1.vyFeet += impulse * ny
+  s2.vxFeet -= impulse * nx
+  s2.vyFeet -= impulse * ny
+}
+
+function tickStones(stones, dt, geometry) {
   const friction = Math.pow(FRICTION, dt * 60)
+  
+  // Calculate actual board boundaries in feet
+  // SVG goes from x=0 to x=geometry.w, with houseCx at center (geometry.w/2)
+  // Convert SVG boundaries to feet coordinates
+  const leftEdgeFeet = (0 - geometry.houseCx) / geometry.feetToUnits
+  const rightEdgeFeet = (geometry.w - geometry.houseCx) / geometry.feetToUnits
+  const leftBoundary = leftEdgeFeet + STONE_RADIUS_FT
+  const rightBoundary = rightEdgeFeet - STONE_RADIUS_FT
+  
+  // Bottom boundary: Convert bottom edge of SVG (y = geometry.h) to feet coordinates
+  // yFeet = (geometry.backLineY - y) / geometry.feetToUnits
+  // Bottom edge is at y = geometry.h, so:
+  const bottomEdgeFeet = (geometry.backLineY - geometry.h) / geometry.feetToUnits
+  const bottomBoundary = bottomEdgeFeet + STONE_RADIUS_FT
+  
+  // Update positions and check for boundary collisions
   for (const s of stones) {
-    s.xFeet += s.vxFeet * dt
-    s.yFeet += s.vyFeet * dt
+    if (!s.hitSide) {
+      s.xFeet += s.vxFeet * dt
+      s.yFeet += s.vyFeet * dt
+      
+      // Check for side collisions (left and right boundaries of actual board)
+      if (s.xFeet < leftBoundary) {
+        s.xFeet = leftBoundary
+        s.vxFeet = -s.vxFeet * 0.8 // Bounce with some energy loss
+        s.hitSide = true
+      } else if (s.xFeet > rightBoundary) {
+        s.xFeet = rightBoundary
+        s.vxFeet = -s.vxFeet * 0.8 // Bounce with some energy loss
+        s.hitSide = true
+      }
+      
+      // Check for bottom collision (actual bottom edge of board)
+      if (s.yFeet < bottomBoundary) {
+        s.yFeet = bottomBoundary
+        s.vyFeet = -s.vyFeet * 0.8 // Bounce with some energy loss
+        s.hitSide = true
+      }
+    } else {
+      // Stone has hit boundary - continue moving but don't interact
+      s.xFeet += s.vxFeet * dt
+      s.yFeet += s.vyFeet * dt
+    }
+    
     s.vxFeet *= friction
     s.vyFeet *= friction
     const speed = Math.hypot(s.vxFeet, s.vyFeet)
@@ -256,18 +372,41 @@ function tickStones(stones, dt) {
       s.vxFeet = 0
       s.vyFeet = 0
     }
-    // Clamp to sheet
-    s.xFeet = Math.max(-SHEET_HALF_WIDTH_FT, Math.min(SHEET_HALF_WIDTH_FT, s.xFeet))
-    s.yFeet = Math.max(0, Math.min(SHEET_FEET_VISIBLE, s.yFeet))
-    if (s.yFeet <= 0 || s.yFeet >= SHEET_FEET_VISIBLE) s.vxFeet = s.vyFeet = 0
+  }
+  
+  // Check for collisions between all pairs of stones (only active stones)
+  for (let i = 0; i < stones.length; i++) {
+    for (let j = i + 1; j < stones.length; j++) {
+      const s1 = stones[i]
+      const s2 = stones[j]
+      if (areStonesColliding(s1, s2)) {
+        resolveCollision(s1, s2)
+      }
+    }
+  }
+  
+  // Remove stones that have hit the side and stopped moving
+  for (let i = stones.length - 1; i >= 0; i--) {
+    const s = stones[i]
+    if (s.hitSide && s.vxFeet === 0 && s.vyFeet === 0) {
+      stones.splice(i, 1)
+    }
   }
 }
+
+// Default velocity range: weight 0 = draw (~6 ft/s), weight 1 = heavy (~18 ft/s)
+const VELOCITY_MIN_FT_S = 6
+const VELOCITY_MAX_FT_S = 25
+// Curl: max lateral speed in ft/s (positive = right when throwing from hog)
+const CURL_MAX_FT_S = 2
 
 /**
  * Mount a curling board inside the given container with sliding stones.
  * Click near the hog line (top) to throw a stone toward the house.
+ * @param {HTMLElement} container - Board container
+ * @param {{ getNextThrowParams?: () => { weight: number, curl: number } }} [options] - Optional. getNextThrowParams() may return weight in [0,1] (0=draw, 1=heavy) and curl in [-1,1] (negative=left, positive=right). Omitted or invalid values use defaults.
  */
-export function mountCurlingBoard(container) {
+export function mountCurlingBoard(container, options = {}) {
   if (!container) return
 
   const state = { stones: [], nextId: 0 }
@@ -276,6 +415,7 @@ export function mountCurlingBoard(container) {
   let currentStonesGroup = null
   let rafId = null
   let lastTime = 0
+  const getNextThrowParams = options.getNextThrowParams || (() => ({ weight: 0.5, curl: 0 }))
 
   function render(width, height) {
     if (!width || !height) return
@@ -290,22 +430,26 @@ export function mountCurlingBoard(container) {
 
   function onBoardClick(ev) {
     if (!currentSvg || !currentGeometry) return
-    const rect = currentSvg.getBoundingClientRect()
     const pt = currentSvg.createSVGPoint()
     pt.x = ev.clientX
     pt.y = ev.clientY
     const svgPt = pt.matrixTransform(currentSvg.getScreenCTM().inverse())
     const { xFeet, yFeet } = svgToFeet(currentGeometry, svgPt.x, svgPt.y)
-    if (yFeet < RELEASE_ZONE_Y_FEET_MIN || yFeet > SHEET_FEET_VISIBLE) return
+    if (yFeet < SHEET_FEET_VISIBLE || yFeet > SHEET_FEET_VISIBLE*(1+TOP_GAP_RATIO)) return
+    const params = getNextThrowParams()
+    const weight = typeof params.weight === "number" && params.weight >= 0 && params.weight <= 1 ? params.weight : 0.5
+    const curl = typeof params.curl === "number" && params.curl >= -1 && params.curl <= 1 ? params.curl : 0
+    const speedFtS = VELOCITY_MIN_FT_S + weight * (VELOCITY_MAX_FT_S - VELOCITY_MIN_FT_S)
+    const vyFeet = -speedFtS
+    const vxFeet = curl * CURL_MAX_FT_S
     const id = state.nextId++
-    const vyFeet = -12 - Math.random() * 4
-    const vxFeet = (Math.random() - 0.5) * 1.5
     state.stones.push({
       id,
       xFeet,
       yFeet,
       vxFeet,
-      vyFeet
+      vyFeet,
+      hitSide: false
     })
     if (rafId == null) {
       lastTime = performance.now()
@@ -316,7 +460,9 @@ export function mountCurlingBoard(container) {
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 1 / 30)
     lastTime = now
-    tickStones(state.stones, dt)
+    if (currentGeometry) {
+      tickStones(state.stones, dt, currentGeometry)
+    }
     if (currentGeometry && currentStonesGroup) {
       drawStones(currentGeometry, state.stones, currentStonesGroup)
     }
@@ -347,9 +493,32 @@ export function mountCurlingBoard(container) {
 
 /**
  * Initialize all elements with data-curling-board (or id="curling-board").
+ * Reads weight from #stone-weight (0–100 → 0–1) and curl from #stone-curl (-100–100 → -1–1) if present.
  * Call once on DOMContentLoaded.
  */
 export function initCurlingBoards() {
   const el = document.getElementById("curling-board") || document.querySelector("[data-curling-board]")
-  if (el) mountCurlingBoard(el)
+  if (!el) return
+
+  const weightInput = document.getElementById("stone-weight")
+  const curlInput = document.getElementById("stone-curl")
+  const weightOutput = document.getElementById("stone-weight-value")
+  const curlOutput = document.getElementById("stone-curl-value")
+
+  function getNextThrowParams() {
+    const weight = weightInput ? Math.max(0, Math.min(1, Number(weightInput.value) / 100)) : 0.5
+    const curl = curlInput ? Math.max(-1, Math.min(1, Number(curlInput.value) / 100)) : 0
+    return { weight, curl }
+  }
+
+  if (weightInput && weightOutput) {
+    weightInput.addEventListener("input", () => { weightOutput.textContent = `${weightInput.value}%` })
+    weightOutput.textContent = `${weightInput.value}%`
+  }
+  if (curlInput && curlOutput) {
+    curlInput.addEventListener("input", () => { curlOutput.textContent = curlInput.value })
+    curlOutput.textContent = curlInput.value
+  }
+
+  mountCurlingBoard(el, { getNextThrowParams })
 }
